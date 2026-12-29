@@ -90,8 +90,10 @@ class SaxLtx extends EventEmitter {
           case STATE_IGNORE_COMMENT: {
             // if we're looping through a comment, fast-forward using
             // indexOf to the first end-comment character
-            const endcomment = data.indexOf("-->", pos);
-            if (endcomment !== -1) {
+            // Look back two characters: they may be carried over from the
+            // previous write() so that a terminator split across chunks is found.
+            const endcomment = data.indexOf("-->", Math.max(0, pos - 2));
+            if (endcomment !== -1 && endcomment + 2 >= pos) {
               pos = endcomment + 2; // target the '>' character
             }
 
@@ -174,6 +176,7 @@ class SaxLtx extends EventEmitter {
                 (prevFirst === 93 /* ] */ && prevSecond === 93) /* ] */
               ) {
                 state = STATE_TEXT;
+                recordStart = pos + 1;
               }
             }
             break;
@@ -182,6 +185,7 @@ class SaxLtx extends EventEmitter {
               const prev = data.charCodeAt(pos - 1);
               if (prev === 63 /* ? */) {
                 state = STATE_TEXT;
+                recordStart = pos + 1;
               }
             }
             break;
@@ -232,7 +236,17 @@ class SaxLtx extends EventEmitter {
         }
       }
 
-      if (typeof recordStart === "number" && recordStart <= data.length) {
+      if (
+        state === STATE_IGNORE_COMMENT ||
+        state === STATE_IGNORE_INSTRUCTION
+      ) {
+        /* Keep the last two characters so a terminator ("-->" or "?>")
+           split across chunks can still be detected by looking back. */
+        remainder = data.slice(Math.max(0, data.length - 2));
+      } else if (
+        typeof recordStart === "number" &&
+        recordStart <= data.length
+      ) {
         remainder = data.slice(recordStart);
         recordStart = 0;
       }

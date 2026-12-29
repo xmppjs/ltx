@@ -11,3 +11,4 @@ import "./parse-test.js";
 import "./stringify-test.js";
 import "./tag-test.js";
 import "./unicode-test.js";
+import "./issue-169-test.js";
